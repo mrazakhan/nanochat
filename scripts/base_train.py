@@ -78,7 +78,7 @@ parser.add_argument("--save-every", type=int, default=-1, help="save checkpoints
 # Output
 parser.add_argument("--model-tag", type=str, default=None, help="override model tag for checkpoint directory name")
 
-parser.add_argument("--activation", type=str, default="relu2", choices=["relu2", "gelu"], help="MLP activation")
+parser.add_argument("--activation", type=str, default="relu2", choices=["relu2", "gelu","swiglu"], help="MLP activation")
 
 args = parser.parse_args()
 user_config = vars(args).copy()  # for logging

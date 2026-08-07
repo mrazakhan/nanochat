@@ -147,11 +147,27 @@ class MLP(nn.Module):
         return x
 
 
+class SwiGLUMLP(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        d_ff = (int(8*config.n_embd/3+63)//64)*64
+
+        self.c_fc = Linear(config.n_embd, d_ff, bias=False)
+        self.c_gate= Linear(config.n_embd, d_ff, bias=False)
+        self.c_proj = Linear(d_ff, config.n_embd, bias=False)
+
+    def forward(self, x):
+        content = self.c_fc(x) # What to pass d-> d_ff
+        gate = F.silu(self.c_gate(x))  # How much to pass Swish activation d->d_ff*swish
+        gated = content*gate
+        x = self.c_proj(gated)
+        return x
+
 class Block(nn.Module):
     def __init__(self, config, layer_idx):
         super().__init__()
         self.attn = CausalSelfAttention(config, layer_idx)
-        self.mlp = MLP(config)
+        self.mlp = SwiGLUMLP(config) if config.activation.lower() == "swiglu" else MLP(config)
 
     def forward(self, x, ve, cos_sin, window_size, kv_cache):
         x = x + self.attn(norm(x), ve, cos_sin, window_size, kv_cache)
@@ -236,6 +252,11 @@ class GPT(nn.Module):
             torch.nn.init.zeros_(block.attn.c_proj.weight) # projections are zero
             torch.nn.init.uniform_(block.mlp.c_fc.weight, -s * 0.4, s * 0.4)  # 0.4x init scale for c_fc
             torch.nn.init.zeros_(block.mlp.c_proj.weight)
+
+        for block in self.transformer.h:
+            if isinstance(block.mlp, SwiGLUMLP):
+                torch.nn.init.uniform_(block.mlp.c_gate.weight, -s * 0.4, s * 0.4)
+
 
         # Per-layer scalars
         # Per-layer resid init: stronger residual at early layers, weaker at deep layers
