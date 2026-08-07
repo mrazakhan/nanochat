@@ -37,6 +37,11 @@ class GPTConfig:
     # Characters: L=long (full context), S=short (quarter context)
     # Examples: "L"=all full context, "SL"=alternating, "SSL"=two short then one long
     window_pattern: str = "SSSL"
+    activation: str = "relu2"
+
+
+def relu2(x):
+    return F.relu(x).square()
 
 
 def norm(x):
@@ -133,10 +138,11 @@ class MLP(nn.Module):
         super().__init__()
         self.c_fc = Linear(config.n_embd, 4 * config.n_embd, bias=False)
         self.c_proj = Linear(4 * config.n_embd, config.n_embd, bias=False)
+        self.act = {"relu2": relu2, "gelu": F.gelu}[config.activation]
 
     def forward(self, x):
         x = self.c_fc(x)
-        x = F.relu(x).square()
+        x = self.act(x)
         x = self.c_proj(x)
         return x
 
